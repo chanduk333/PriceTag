@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Best Price Guru Instamart - Master POS</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Poppins:wght@400;600;700;800&family=Righteous&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- 🎨 DASHBOARD THEME (SCREEN ONLY) --- */
+        :root { 
+            --primary-grad: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+            --secondary-grad: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --success-grad: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            --dark-grad: linear-gradient(135deg, #303030 0%, #1a1a1a 100%);
+            --shadow-5d: 0 10px 20px rgba(0,0,0,0.15), 0 6px 6px rgba(0,0,0,0.1);
+            --bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background: #f0f2f5; 
+            background-image: radial-gradient(#e1e1e1 1px, transparent 1px);
+            background-size: 20px 20px;
+            margin: 0; padding: 0; 
+            color: #333; 
+        }
+        
+        .no-print { padding: 20px; }
+
+        .header-bar {
+            background: white; padding: 15px 30px; border-radius: 20px;
+            box-shadow: var(--shadow-5d); display: flex; justify-content: space-between;
+            align-items: center; margin-bottom: 30px; border-bottom: 5px solid #FF8E53;
+        }
+        .logo { 
+            font-family: 'Righteous', cursive; font-size: 32px; 
+            background: var(--primary-grad); -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .status-toast {
+            background: #333; color: white; padding: 8px 20px; border-radius: 50px;
+            font-size: 14px; font-weight: 600; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: 0.3s; opacity: 0; transform: translateY(-10px);
+        }
+        .status-visible { opacity: 1; transform: translateY(0); }
+
+        .dashboard-container {
+            display: grid; grid-template-columns: 350px 1fr; gap: 25px;
+            max-width: 1400px; margin: 0 auto;
+        }
+
+        .control-panel {
+            background: white; padding: 25px; border-radius: 25px;
+            box-shadow: var(--shadow-5d); display: flex; flex-direction: column; gap: 20px;
+        }
+        
+        .file-upload-wrapper { position: relative; overflow: hidden; display: inline-block; }
+        .file-upload-btn {
+            border: 2px dashed #ccc; color: #555; background-color: #fafafa;
+            padding: 20px; border-radius: 15px; text-align: center; font-weight: bold;
+            cursor: pointer; transition: 0.3s; width: 100%; box-sizing: border-box;
+        }
+        .file-upload-btn:hover { border-color: #FF8E53; color: #FF8E53; background: #fff5f0; }
+        input[type=file] { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+
+        .scan-card {
+            background: #fff; border-radius: 20px; padding: 20px; text-align: center;
+            transition: 0.3s var(--bounce); border: 1px solid #eee;
+        }
+        .scan-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-5d); }
+        .scan-card.offer { border-bottom: 5px solid #2ecc71; }
+        .scan-card.normal { border-bottom: 5px solid #3498db; }
+        
+        .scan-title { font-weight: 800; font-size: 14px; text-transform: uppercase; margin-bottom: 10px; color: #555; }
+        .scan-input {
+            width: 90%; padding: 12px; border: 2px solid #eee; border-radius: 12px;
+            font-size: 20px; text-align: center; font-family: 'Anton'; outline: none;
+            transition: 0.3s; background: #f9f9f9;
+        }
+        .scan-input:focus { background: white; border-color: #333; box-shadow: 0 0 0 4px rgba(0,0,0,0.1); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .stat-card {
+            background: white; border-radius: 20px; padding: 20px; box-shadow: var(--shadow-5d);
+            position: relative; overflow: hidden; display: flex; flex-direction: column;
+            justify-content: center; transition: transform 0.3s var(--bounce);
+        }
+        .stat-card:hover { transform: scale(1.02); }
+        .stat-card.wide { grid-column: span 3; background: var(--dark-grad); color: white; }
+        .stat-card.profit { background: var(--success-grad); color: white; }
+        .stat-card.sales { background: var(--secondary-grad); color: white; }
+        .stat-card.orange { background: var(--primary-grad); color: white; }
+
+        .st-lbl { font-size: 12px; text-transform: uppercase; opacity: 0.8; letter-spacing: 1px; font-weight: 600; margin-bottom: 5px; }
+        .st-val { font-family: 'Anton'; font-size: 32px; letter-spacing: 0.5px; }
+        .wide .st-val { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'Righteous'; }
+
+        .action-bar {
+            margin-top: 30px; display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;
+            background: white; padding: 15px; border-radius: 50px;
+            box-shadow: var(--shadow-5d); width: 90%; max-width: 1000px; margin-left: auto; margin-right: auto;
+        }
+        .btn-5d {
+            border: none; padding: 12px 25px; border-radius: 30px; font-weight: 800;
+            text-transform: uppercase; font-size: 13px; cursor: pointer;
+            transition: 0.3s var(--bounce); background: #eee; color: #333;
+            display: flex; align-items: center; gap: 8px; white-space: nowrap;
+        }
+        .btn-5d:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .btn-primary { background: var(--dark-grad); color: white; }
+        .btn-danger { background: white; color: #ff4757; border: 2px solid #ff4757; }
+        .btn-blue { background: var(--secondary-grad); color: white; }
+        .btn-green { background: var(--success-grad); color: white; }
+        .btn-select { padding: 10px 20px; border: 2px solid #eee; background: white; border-radius: 30px; font-weight: bold; cursor: pointer; }
+
+        /* --- MODALS --- */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-box { 
+            background: white; width: 500px; padding: 30px; border-radius: 30px; 
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3); text-align: center; 
+            animation: popIn 0.4s var(--bounce); position: relative;
+        }
+        @keyframes popIn { 0% { opacity: 0; transform: scale(0.5); } 100% { opacity: 1; transform: scale(1); } }
+        .modal-title { font-family: 'Righteous'; font-size: 24px; color: #FF6B6B; margin-bottom: 15px; }
+        
+        .batch-list { margin-top: 15px; max-height: 300px; overflow-y: auto; }
+        .batch-btn { 
+            padding: 15px; margin-bottom: 10px; border-radius: 15px; border: 2px solid #f0f0f0; 
+            background: white; cursor: pointer; text-align: left; display: flex; justify-content: space-between; 
+            transition: 0.2s; 
+        }
+        .batch-btn:hover { border-color: #FF8E53; background: #fff5f0; transform: scale(1.02); }
+
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-label { font-size: 12px; font-weight: bold; color: #666; margin-bottom: 5px; display: block; }
+        .modal-input { 
+            width: 100%; padding: 10px; border: 2px solid #eee; border-radius: 10px; 
+            font-size: 16px; font-family: 'Poppins'; box-sizing: border-box; 
+        }
+        .modal-input:focus { border-color: #FF8E53; outline: none; }
+        select.modal-input { appearance: auto; }
+
+        /* --- 🖨️ PRINTABLE TAGS (FULL BLACK TEXT) --- */
+        @page { size: A4; margin: 5mm; }
+        .page-container { margin: 20px auto; display: grid; justify-content: center; padding: 5px; }
+        
+        /* Edit Button */
+        .edit-overlay {
+            position: absolute; top: 5px; right: 5px; 
+            background: #333; color: white; width: 30px; height: 30px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 10; font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: 0.2s;
+        }
+        .edit-overlay:hover { background: #4facfe; transform: scale(1.1); }
+
+        /* Cancel/Delete Button */
+        .delete-overlay {
+            position: absolute; top: 5px; left: 5px; 
+            background: #ff4757; color: white; width: 30px; height: 30px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 10; font-size: 14px; font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: 0.2s;
+        }
+        .delete-overlay:hover { background: #ff0000; transform: scale(1.1); }
+
+        /* Shared Tag CSS */
+        .tag-box { 
+            border: 4.5px solid #000; box-sizing: border-box; display: flex; 
+            flex-direction: column; background: white; page-break-inside: avoid; 
+            overflow: hidden; position: relative; color: #000;
+        }
+        .row-name { border-bottom: 3.5px solid #000; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px; }
+        
+        .p-name { 
+            font-family: 'Archivo Black', sans-serif; text-transform: uppercase; 
+            color: #000 !important; line-height: 0.95; display: -webkit-box; 
+            -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; 
+        }
+        
+        .row-prices { display: flex; border-bottom: 3.5px solid #000; }
+        .price-col { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; color: #000; }
+        .b-r { border-right: 3.5px solid #000; }
+        .lbl { font-family: 'Archivo Black', sans-serif; color: #000; }
+        .val { font-family: 'Anton', sans-serif; color: #000; }
+        .cross { position: relative; display: inline-block; color: #000; }
+        .cross::after { content: ''; position: absolute; left: -2px; top: 50%; width: calc(100% + 4px); height: 3px; background: black; transform: rotate(-12deg); }
+        
+        .row-offer { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; border-bottom: 3.5px solid #000; color: #000; }
+        .offer-txt { display: flex; flex-direction: column; width: 45%; line-height: 1.1; color: #000; }
+        .best-price-title { font-family: 'Archivo Black', sans-serif; color: #000; }
+        .cond { font-family: 'Poppins', sans-serif; font-weight: 700; margin-top: 2px; color: #000; }
+        .excl { font-family: 'Poppins', sans-serif; margin-top: 1px; color: #000; }
+        
+        .price-circle { 
+            border: 4px dashed #000; border-radius: 15px; 
+            display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; overflow: hidden; color: #000;
+        }
+        .main-price-row { display: flex; align-items: flex-start; line-height: 1; color: #000; }
+        
+        .unit-price-row { font-family: 'Poppins'; font-weight: 700; font-size: 12px; margin-top: -5px; color: #000 !important; }
+        .unit-sub-text { font-family: 'Poppins'; font-weight: 700; font-size: 10px; margin-top: -2px; color: #000 !important; }
+
+        .rs-sym { font-family: 'Poppins', sans-serif; font-weight: 900; margin-right: 2px; margin-top: 5px; color: #000; }
+        .big-val { font-family: 'Anton', sans-serif; line-height: 1; color: #000; }
+        
+        .row-footer { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; color: #000; }
+        .save-banner { font-family: 'Archivo Black', sans-serif; color: #000 !important; padding: 3px 0; text-transform: uppercase; white-space: nowrap; }
+        .barcode-area { display: flex; align-items: center; justify-content: flex-end; }
+
+        /* --- LAYOUT 8 (Standard) --- */
+        .layout-8 { width: 20.2cm; grid-template-columns: 10cm 10cm; column-gap: 0.2cm; row-gap: 0.2cm; }
+        .layout-8 .tag-box { width: 10cm; height: 6.2cm; }
+        .layout-8 .row-name { height: 1.35cm; }
+        .layout-8 .p-name { font-size: 19pt; }
+        .layout-8 .row-prices { height: 1.25cm; }
+        .layout-8 .lbl { font-size: 10pt; }
+        .layout-8 .val { font-size: 25pt; }
+        .layout-8 .best-price-title { font-size: 17pt; }
+        .layout-8 .cond { font-size: 10pt; }
+        .layout-8 .excl { font-size: 8pt; }
+        .layout-8 .price-circle { width: 52%; height: 92%; }
+        .layout-8 .rs-sym { font-size: 24pt; }
+        .layout-8 .row-footer { height: 1.1cm; }
+        .layout-8 .save-banner { font-size: 12pt; }
+        .layout-8 .barcode-area { height: 28px; width: 3.5cm; }
+
+        /* --- LAYOUT 2 (Jumbo) --- */
+        .layout-2 { width: 20cm; grid-template-columns: 1fr; row-gap: 1cm; }
+        .layout-2 .tag-box { width: 19.5cm; height: 13.5cm; border-width: 8px; }
+        .layout-2 .row-name { height: 3cm; border-bottom-width: 6px; }
+        .layout-2 .p-name { font-size: 38pt; }
+        .layout-2 .row-prices { height: 2.5cm; border-bottom-width: 6px; }
+        .layout-2 .b-r { border-right-width: 6px; }
+        .layout-2 .lbl { font-size: 18pt; }
+        .layout-2 .val { font-size: 45pt; }
+        .layout-2 .row-offer { border-bottom-width: 6px; padding: 10px 20px; }
+        .layout-2 .best-price-title { font-size: 32pt; }
+        .layout-2 .cond { font-size: 16pt; }
+        .layout-2 .excl { font-size: 14pt; }
+        .layout-2 .price-circle { width: 50%; height: 90%; border-width: 6px; border-radius: 30px; }
+        .layout-2 .rs-sym { font-size: 45pt; }
+        .layout-2 .row-footer { height: 2cm; padding: 0 20px; }
+        .layout-2 .save-banner { font-size: 22pt; }
+        .layout-2 .barcode-area { height: 50px; width: 6cm; }
+        .layout-2 .unit-price-row { font-size: 24px; margin-top: -10px; }
+        .layout-2 .unit-sub-text { font-size: 18px; margin-top: -5px; }
+
+        /* --- LAYOUT 12 (COMPACT RECTANGLE 6.2cm) --- */
+        .layout-12 { width: 20.5cm; grid-template-columns: repeat(3, 1fr); column-gap: 3mm; row-gap: 3mm; padding-top: 5mm; }
+        .layout-12 .tag-box { width: 6.6cm; height: 6.2cm; border: 3px solid #000; border-radius: 0; padding: 0; }
+        .layout-12 .row-name { height: 1.1cm; border-bottom: 2px solid #000; padding: 0 2px; }
+        .layout-12 .p-name { font-size: 11pt; line-height: 1.1; }
+        .layout-12 .row-prices { height: 1.0cm; border-bottom: 2px solid #000; }
+        .layout-12 .price-col { gap: 2px; }
+        .layout-12 .b-r { border-right-width: 2px; }
+        .layout-12 .lbl { font-size: 8pt; margin-bottom: 1px; }
+        .layout-12 .val { font-size: 14pt; }
+        .layout-12 .row-offer { padding: 2px 4px; border-bottom: 2px solid #000; }
+        .layout-12 .offer-txt { width: 40%; }
+        .layout-12 .best-price-title { font-size: 10pt; line-height: 1; }
+        .layout-12 .cond { font-size: 6pt; }
+        .layout-12 .excl { font-size: 5pt; }
+        .layout-12 .price-circle { border: 3px dashed #000; border-radius: 12px; width: 58%; height: 95%; }
+        .layout-12 .rs-sym { font-size: 16pt; margin-top: 0; }
+        .layout-12 .unit-price-row { font-size: 8pt; margin-top: -2px; }
+        .layout-12 .unit-sub-text { font-size: 7pt; margin-top: -1px; }
+        .layout-12 .row-footer { height: 0.85cm; padding: 0 4px; justify-content: space-between; }
+        .layout-12 .save-banner { font-size: 8pt; border: 2px solid #000; padding: 1px 5px; border-radius: 0; }
+        .layout-12 .barcode-area { height: 22px; width: 2.8cm; }
+
+        /* Report Views */
+        .report-view { width: 21cm; margin: 0 auto; display: none; background: white; padding: 10mm; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 20px; font-family: 'Poppins', sans-serif; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; color: #333; }
+        th { background: #333; color: white; text-transform: uppercase; }
+        
+        /* Change Log Specific */
+        .log-change { color: #0984e3; font-weight: bold; }
+        .log-arrow { margin: 0 5px; color: #aaa; }
+
+        @media print { 
+            /* HIDE EVERYTHING EXCEPT TAGS */
+            .no-print, .edit-overlay, .delete-overlay, .report-view { display: none !important; } 
+            #output-tags { display: grid !important; }
+            body { background: white; -webkit-print-color-adjust: exact; }
+            .page-container { margin: 0; }
+            * { color: #000 !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="batchModal" class="modal-overlay">
+        <div class="modal-box">
+            <h2 class="modal-title">⚠️ SELECT BATCH</h2>
+            <div id="modal-prod-name" style="font-weight:700; font-size:18px;"></div>
+            <div id="modal-barcode" style="font-family:'Courier New'; font-weight:bold; color:#555; margin-bottom:15px;"></div>
+            <div id="batchList" class="batch-list"></div>
+            <button class="btn-5d btn-danger" style="margin-top:20px; width:100%; justify-content:center;" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <div id="editModal" class="modal-overlay">
+        <div class="modal-box">
+            <h2 class="modal-title" style="color:#4facfe;">📝 EDIT DETAILS</h2>
+            
+            <div class="input-group">
+                <label class="input-label">Product Name</label>
+                <input type="text" id="edit-name" class="modal-input">
+            </div>
+
+            <div style="display:flex; gap:15px;">
+                <div class="input-group" style="flex:1">
+                    <label class="input-label">MRP (₹)</label>
+                    <input type="number" id="edit-mrp" class="modal-input">
+                </div>
+                <div class="input-group" style="flex:1">
+                    <label class="input-label">Our Base Price (₹)</label>
+                    <input type="number" id="edit-sp" class="modal-input">
+                </div>
+            </div>
+
+            <div style="display:flex; gap:15px; background:#f9f9f9; padding:10px; border-radius:10px; margin-bottom:15px; border:1px solid #eee;">
+                <div class="input-group" style="flex:1; margin-bottom:0;">
+                    <label class="input-label">Net Qty / Weight</label>
+                    <input type="number" id="edit-weight" class="modal-input" placeholder="e.g. 500">
+                </div>
+                <div class="input-group" style="flex:1; margin-bottom:0;">
+                    <label class="input-label">Unit</label>
+                    <select id="edit-unit" class="modal-input">
+                        <option value="none">None</option>
+                        <option value="g">Grams (g)</option>
+                        <option value="kg">Kilogram (kg)</option>
+                        <option value="ml">Milliliters (ml)</option>
+                        <option value="l">Liters (L)</option>
+                        <option value="pants">Pants</option>
+                        <option value="pads">Pads</option>
+                        <option value="pcs">Pieces</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label class="input-label">Landing Cost (₹) - For Profit Calc</label>
+                <input type="number" id="edit-cp" class="modal-input">
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button class="btn-5d" style="flex:1; justify-content:center;" onclick="closeEditModal()">Cancel</button>
+                <button class="btn-5d btn-primary" style="flex:1; justify-content:center; background:#2ecc71;" onclick="saveEdit()">💾 Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="no-print">
+        <div class="header-bar">
+            <div class="logo">🛒 Best Price Guru Instamart</div>
+            <div id="status-bar" class="status-toast">Ready to scan</div>
+        </div>
+
+        <div class="dashboard-container">
+            <div class="control-panel">
+                <div class="file-upload-wrapper">
+                    <div class="file-upload-btn">📂 Upload Excel Stock File</div>
+                    <input type="file" id="fileIn" accept=".xlsx,.csv">
+                </div>
+
+                <div class="scan-card offer">
+                    <div class="scan-title" style="color:#27ae60;">🏷️ Scan for Offer (5% Off)</div>
+                    <input type="text" id="inOffer" class="scan-input" placeholder="Scan Here..." autocomplete="off">
+                </div>
+
+                <div class="scan-card normal">
+                    <div class="scan-title" style="color:#2980b9;">🛒 Scan for Normal Price</div>
+                    <input type="text" id="inNormal" class="scan-input" placeholder="Scan Here..." autocomplete="off">
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card wide">
+                    <div class="st-lbl">Last Scanned Product</div>
+                    <div id="st-name" class="st-val">-</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="st-lbl">Landing Cost</div>
+                    <div id="st-cost" class="st-val">₹0</div>
+                </div>
+                <div class="stat-card sales">
+                    <div class="st-lbl">Sale Price</div>
+                    <div id="st-sale" class="st-val">₹0</div>
+                </div>
+                <div class="stat-card profit">
+                    <div class="st-lbl">Profit (₹)</div>
+                    <div id="st-profit" class="st-val">₹0</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="st-lbl">Margin (%)</div>
+                    <div id="st-margin" class="st-val">0%</div>
+                </div>
+                <div class="stat-card orange">
+                    <div class="st-lbl">Total Session Profit</div>
+                    <div id="st-total" class="st-val">₹0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="action-bar">
+            <select id="layoutSelect" class="btn-select" onchange="render()">
+                <option value="8">📄 Standard (8/Page)</option>
+                <option value="2">📄 Jumbo (2/Page)</option>
+                <option value="12">📄 Compact (12/Page)</option>
+            </select>
+            <button class="btn-5d" onclick="switchMode('tags')">👁️ View Tags</button>
+            <button class="btn-5d btn-blue" onclick="switchMode('report')">📊 Analytics Report</button>
+            <button class="btn-5d btn-green" onclick="switchMode('logs')">📝 View Edit Log</button>
+            <button class="btn-5d btn-primary" onclick="smartPrint()">🖨️ Print</button>
+            <button class="btn-5d btn-danger" onclick="location.reload()">❌ Clear</button>
+        </div>
+    </div>
+
+    <div class="page-container layout-8" id="output-tags"></div>
+    
+    <div class="report-view" id="output-report">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Session Analytics</h2>
+            <button class="btn-5d btn-green" onclick="downloadExcel()">📥 Download Excel</button>
+        </div>
+        <div id="report-table-container"></div>
+    </div>
+
+    <div class="report-view" id="output-logs">
+        <h2>Change Log (Audit Trail)</h2>
+        <p style="color:#666;">Compare old vs new values to update your original Excel file.</p>
+        <div id="log-table-container"></div>
+    </div>
+
+    <script>
+        let db = []; let items = []; let editLogs = []; let totalProfit = 0;
+        let currentScanType = ''; let currentEditIndex = -1;
+
+        function updateStatus(msg, type) {
+            const el = document.getElementById('status-bar');
+            el.innerText = msg;
+            el.classList.add('status-visible');
+            el.style.background = type === 'success' ? '#2ecc71' : '#e74c3c';
+            setTimeout(() => el.classList.remove('status-visible'), 3000);
+        }
+
+        function playBeep(isError = false) {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = isError ? 'sawtooth' : 'sine';
+            osc.frequency.setValueAtTime(isError ? 150 : 800, ctx.currentTime);
+            if(!isError) {
+                osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
+            }
+            gain.gain.setValueAtTime(0.1, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.1);
+        }
+
+        // --- SMART PRINT LOGIC ---
+        function smartPrint() {
+            const count = items.length;
+            if (count === 0) return alert("No tags to print!");
+            
+            const limit = parseInt(document.getElementById('layoutSelect').value);
+            const remainder = count % limit;
+
+            if (remainder !== 0) {
+                const needed = limit - remainder;
+                if(confirm(`Page is not full. You have ${count} tags.\nThis layout holds ${limit}.\n\nAdd ${needed} more barcodes to fill the page?\n\nClick OK to Print anyway, Cancel to add more.`)) {
+                    window.print();
+                }
+            } else {
+                window.print();
+            }
+        }
+
+        // --- EXCEL DOWNLOAD ---
+        function downloadExcel() {
+            const data = items.map(it => ({
+                Barcode: getVal(it.row, 'barcode', 'itemcode'),
+                Item_Name: it.name,
+                Landing_Cost: it.cp,
+                MRP: it.mrp,
+                Selling_Price: it.finalPrice,
+                Profit: it.profit,
+                Margin_Percent: it.margin + '%',
+                Unit_Info: it.unitPriceMsg || '-'
+            }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Session_Report");
+            XLSX.writeFile(wb, "Instamart_Analytics.xlsx");
+        }
+
+        // --- EDIT FUNCTIONS ---
+        function openEditModal(i) {
+            currentEditIndex = i;
+            const item = items[i];
+            document.getElementById('edit-name').value = item.name;
+            document.getElementById('edit-mrp').value = item.mrp;
+            document.getElementById('edit-sp').value = item.selling; 
+            document.getElementById('edit-cp').value = item.cp;
+            document.getElementById('edit-weight').value = item.weight || '';
+            document.getElementById('edit-unit').value = item.unit || 'none';
+            document.getElementById('editModal').style.display = 'flex';
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        function saveEdit() {
+            if(currentEditIndex === -1) return;
+
+            // CAPTURE OLD STATE (Deep Copy)
+            const oldSnapshot = JSON.parse(JSON.stringify(items[currentEditIndex]));
+
+            const newName = document.getElementById('edit-name').value;
+            const newMrp = parseFloat(document.getElementById('edit-mrp').value) || 0;
+            const newBaseSp = parseFloat(document.getElementById('edit-sp').value) || 0;
+            const newCp = parseFloat(document.getElementById('edit-cp').value) || 0;
+            const weight = parseFloat(document.getElementById('edit-weight').value) || 0;
+            const unit = document.getElementById('edit-unit').value;
+
+            // Recalculate
+            const isOffer = items[currentEditIndex].type === 'offer';
+            let newFinalPrice = newBaseSp;
+            if(isOffer) {
+                newFinalPrice = Math.round(newBaseSp * 0.95);
+            }
+
+            const newProfit = newFinalPrice - newCp;
+            const newMargin = newCp > 0 ? ((newProfit/newCp)*100).toFixed(1) : 0;
+
+            let bestUnitPriceMsg = "";
+            let ourUnitPriceMsg = "";
+
+            if (weight > 0 && unit !== 'none') {
+                let perUnitLabel = unit;
+                let multiplier = 1;
+
+                if (unit === 'g' || unit === 'ml') {
+                    perUnitLabel = unit === 'g' ? 'kg' : 'Lt';
+                    multiplier = 1000;
+                } else if (unit === 'l') {
+                    perUnitLabel = 'Lt';
+                } else if (unit === 'pants') {
+                    perUnitLabel = 'Pant';
+                } else if (unit === 'pads') {
+                    perUnitLabel = 'Pad';
+                } else if (unit === 'pcs') {
+                    perUnitLabel = 'Pc';
+                }
+
+                let bestPerPrice = (newFinalPrice / weight) * multiplier;
+                bestUnitPriceMsg = `@ ₹${Math.round(bestPerPrice)} / ${perUnitLabel}`;
+
+                let ourPerPrice = (newBaseSp / weight) * multiplier;
+                ourUnitPriceMsg = `@ ₹${Math.round(ourPerPrice)} / ${perUnitLabel}`;
+            }
+
+            // Update Item
+            items[currentEditIndex].name = newName;
+            items[currentEditIndex].mrp = newMrp;
+            items[currentEditIndex].selling = newBaseSp;
+            items[currentEditIndex].finalPrice = newFinalPrice;
+            items[currentEditIndex].cp = newCp;
+            items[currentEditIndex].profit = newProfit;
+            items[currentEditIndex].margin = newMargin;
+            items[currentEditIndex].weight = weight;
+            items[currentEditIndex].unit = unit;
+            items[currentEditIndex].bestUnitPriceMsg = bestUnitPriceMsg;
+            items[currentEditIndex].ourUnitPriceMsg = ourUnitPriceMsg;
+
+            // CAPTURE NEW STATE
+            const newSnapshot = items[currentEditIndex];
+
+            // ADD TO AUDIT LOG
+            addToLog(oldSnapshot, newSnapshot);
+
+            totalProfit = items.reduce((acc, curr) => acc + curr.profit, 0);
+            animateValue('st-total', totalProfit);
+
+            render();
+            closeEditModal();
+            updateStatus("Tag Recalculated!", "success");
+        }
+
+        function addToLog(oldItem, newItem) {
+            // Helper to check if value changed
+            const isDiff = (a, b) => a !== b;
+            
+            // Only log if something actually changed
+            if (
+                isDiff(oldItem.name, newItem.name) || 
+                isDiff(oldItem.cp, newItem.cp) || 
+                isDiff(oldItem.mrp, newItem.mrp) || 
+                isDiff(oldItem.selling, newItem.selling) || 
+                isDiff(oldItem.finalPrice, newItem.finalPrice)
+            ) {
+                editLogs.unshift({
+                    time: new Date().toLocaleTimeString(),
+                    barcode: String(getVal(oldItem.row, 'barcode', 'itemcode')),
+                    name: newItem.name,
+                    old: oldItem,
+                    new: newItem
+                });
+                renderLogs();
+            }
+        }
+
+        function renderLogs() {
+            let lTable = `<table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Barcode</th>
+                        <th>Product Name</th>
+                        <th>Cost (Old ➔ New)</th>
+                        <th>MRP (Old ➔ New)</th>
+                        <th>Our Price (Old ➔ New)</th>
+                        <th>Best Price (Old ➔ New)</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+            
+            editLogs.forEach(log => {
+                const fmt = (o, n) => o !== n ? `<span class="log-change">${o} ➔ ${n}</span>` : `<span style="color:#aaa">${o}</span>`;
+                
+                lTable += `<tr>
+                    <td>${log.time}</td>
+                    <td style="font-weight:bold;">${log.barcode}</td>
+                    <td style="text-align:left;">${log.name}</td>
+                    <td>${fmt(log.old.cp, log.new.cp)}</td>
+                    <td>${fmt(log.old.mrp, log.new.mrp)}</td>
+                    <td>${fmt(log.old.selling, log.new.selling)}</td>
+                    <td>${fmt(log.old.finalPrice, log.new.finalPrice)}</td>
+                </tr>`;
+            });
+            document.getElementById('log-table-container').innerHTML = lTable + "</tbody></table>";
+        }
+
+        function deleteItem(index) {
+            if(!confirm("Remove this tag?")) return;
+            totalProfit -= items[index].profit;
+            animateValue('st-total', totalProfit);
+            items.splice(index, 1);
+            render();
+            updateStatus("Tag Removed", "error");
+        }
+
+        // --- MAIN LOGIC ---
+        document.getElementById('fileIn').addEventListener('change', (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(ev.target.result), {type: 'array'});
+                    db = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                    updateStatus(`Loaded ${db.length} Items!`, 'success');
+                    document.getElementById('inOffer').focus();
+                } catch (err) {
+                    updateStatus("File Error!", 'error');
+                }
+            };
+            reader.readAsArrayBuffer(e.target.files[0]);
+        });
+
+        setupScanner('inOffer', 'offer');
+        setupScanner('inNormal', 'normal');
+
+        function setupScanner(id, type) {
+            const el = document.getElementById(id);
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const code = el.value.trim();
+                    el.value = '';
+                    
+                    let matches = db.filter(r => String(getVal(r, 'barcode', 'itemcode')).trim().toLowerCase() === code.toLowerCase());
+                    
+                    if (matches.length === 0) {
+                        playBeep(true);
+                        updateStatus("Barcode Not Found", 'error');
+                        return;
+                    }
+
+                    const activeMatches = matches.filter(r => {
+                        const statVal = getVal(r, 'batch isactive', 'isactive', 'active', 'status', 'is_active', 'batch status');
+                        if (statVal === null || statVal === undefined || String(statVal).trim() === '') return true; 
+                        const s = String(statVal).toLowerCase().trim();
+                        if (s === 'no' || s === 'n' || s === 'inactive' || s === 'false' || s === '0' || s === 'discontinued') return false; 
+                        return true;
+                    });
+
+                    if (activeMatches.length === 1) {
+                        processItem(activeMatches[0], type);
+                    } else if (activeMatches.length > 1) {
+                        currentScanType = type;
+                        showBatchSelection(activeMatches);
+                        updateStatus("Select Batch", 'success');
+                    } else {
+                        playBeep(true);
+                        updateStatus("Item exists but is INACTIVE", 'error');
+                    }
+                }
+            });
+        }
+
+        function showBatchSelection(matches) {
+            const list = document.getElementById('batchList');
+            const nameLabel = document.getElementById('modal-prod-name');
+            const barcodeLabel = document.getElementById('modal-barcode');
+            
+            list.innerHTML = '';
+            const first = matches[0];
+            const pName = getVal(first, 'print name', 'name') || "Unknown Product";
+            const pCode = getVal(first, 'barcode', 'itemcode') || "";
+
+            nameLabel.innerText = pName;
+            barcodeLabel.innerText = "Ref: " + pCode;
+
+            matches.forEach((row) => {
+                const selling = parseFloat(getVal(row, 'batch selling price', 'selling', 'sp', 'rate')) || 0;
+                const mrp = parseFloat(getVal(row, 'batch mrp', 'mrp')) || 0;
+                
+                const btn = document.createElement('div');
+                btn.className = 'batch-btn';
+                btn.innerHTML = `
+                    <div style="display:flex; flex-direction:column;">
+                        <span style="font-weight:bold; font-size:16px;">MRP: ₹${mrp}</span>
+                        <span style="font-size:12px; color:#555;">Landing: ₹${getVal(row, 'landing cost', 'cost')}</span>
+                    </div>
+                    <div style="text-align:right;">
+                        <span style="display:block; font-size:12px; font-weight:bold; color:#FF8E53;">SELL AT</span>
+                        <span style="font-family:'Anton'; font-size:22px;">₹${selling}</span>
+                    </div>
+                `;
+                btn.onclick = () => {
+                    processItem(row, currentScanType);
+                    closeModal();
+                };
+                list.appendChild(btn);
+            });
+            
+            document.getElementById('batchModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('batchModal').style.display = 'none';
+            document.getElementById(currentScanType === 'offer' ? 'inOffer' : 'inNormal').focus();
+        }
+
+        function processItem(row, type) {
+            const selling = parseFloat(getVal(row, 'batch selling price', 'selling', 'sp', 'rate')) || 0;
+            const cp = parseFloat(getVal(row, 'batch landing cost', 'landing cost', 'cp', 'cost')) || 0;
+            const mrp = parseFloat(getVal(row, 'batch mrp', 'mrp')) || 0;
+            const name = getVal(row, 'print name', 'name', 'item name') || "ITEM";
+
+            const finalPrice = type === 'offer' ? Math.round(selling * 0.95) : selling;
+            const profit = finalPrice - cp;
+            const margin = cp > 0 ? ((profit/cp)*100).toFixed(1) : 0;
+            totalProfit += profit;
+
+            animateValue('st-cost', cp);
+            animateValue('st-sale', finalPrice);
+            animateValue('st-profit', profit);
+            animateValue('st-total', totalProfit);
+            document.getElementById('st-name').innerText = name;
+            document.getElementById('st-margin').innerText = margin + "%";
+
+            items.unshift({ row, type, finalPrice, profit, margin, mrp, selling, name, cp, bestUnitPriceMsg: "", ourUnitPriceMsg: "" });
+            playBeep(false);
+            render();
+            updateStatus("Tag Generated!", 'success');
+        }
+
+        function animateValue(id, val) {
+            document.getElementById(id).innerText = "₹" + val.toFixed(2);
+        }
+
+        function render() {
+            const tOut = document.getElementById('output-tags');
+            const rOut = document.getElementById('report-table-container');
+            const layoutMode = document.getElementById('layoutSelect').value;
+            
+            tOut.className = `page-container layout-${layoutMode}`;
+            tOut.innerHTML = '';
+            
+            // Render Analytics Table
+            let rTable = `<table><thead><tr><th>Barcode</th><th>Item</th><th>Cost</th><th>MRP</th><th>Sold At</th><th>Profit</th><th>%</th></tr></thead><tbody>`;
+            
+            items.forEach((it, i) => {
+                const save = it.mrp > it.finalPrice ? (it.mrp - it.finalPrice) : 0;
+                const savePercent = it.mrp > 0 ? Math.round((save/it.mrp)*100) : 0;
+                const saveText = save > 0 ? `SAVE ₹${save.toFixed(0)} (${savePercent}% OFF)` : "BEST QUALITY";
+                
+                let valFontSize;
+                if(layoutMode === '8') {
+                    valFontSize = it.finalPrice > 9999 ? '36pt' : (it.finalPrice > 999 ? '42pt' : '48pt');
+                } else if(layoutMode === '2') {
+                    valFontSize = it.finalPrice > 9999 ? '80pt' : (it.finalPrice > 999 ? '95pt' : '110pt');
+                } else {
+                    valFontSize = it.finalPrice > 9999 ? '26pt' : (it.finalPrice > 999 ? '30pt' : '34pt');
+                }
+                
+                let ourUnitHtml = it.ourUnitPriceMsg ? `<div class="unit-sub-text">${it.ourUnitPriceMsg}</div>` : '';
+                let bestUnitHtml = it.bestUnitPriceMsg ? `<div class="unit-price-row">${it.bestUnitPriceMsg}</div>` : '';
+                let barcodeVal = String(getVal(it.row, 'barcode', 'itemcode'));
+
+                tOut.insertAdjacentHTML('beforeend', `
+                    <div class="tag-box">
+                        <div class="delete-overlay" onclick="deleteItem(${i})">✕</div>
+                        <div class="edit-overlay" onclick="openEditModal(${i})">✎</div>
+                        <div class="row-name"><div class="p-name">${it.name}</div></div>
+                        <div class="row-prices">
+                            <div class="price-col b-r"><span class="lbl">MRP</span><span class="val cross">₹${it.mrp}</span></div>
+                            <div class="price-col">
+                                <span class="lbl">OUR PRICE</span>
+                                <div style="display:flex; flex-direction:column; align-items:center; line-height:1;">
+                                    <span class="val">₹${it.selling}</span>
+                                    ${ourUnitHtml}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row-offer">
+                            <div class="offer-txt">
+                                <div class="best-price-title">BEST PRICE</div>
+                                <div class="cond">On Purchase Of ₹1000+</div>
+                                <div class="excl">(Excl. Oil, Ghee, Rice, Atta)</div>
+                            </div>
+                            <div class="price-circle">
+                                <div class="main-price-row">
+                                    <span class="rs-sym">₹</span>
+                                    <span class="big-val" style="font-size: ${valFontSize}">${it.finalPrice}</span>
+                                </div>
+                                ${bestUnitHtml}
+                            </div>
+                        </div>
+                        <div class="row-footer">
+                            <div class="save-banner">${saveText}</div>
+                            <div class="barcode-area"><svg id="bc-${i}"></svg></div>
+                        </div>
+                    </div>`);
+                
+                let bcWidth = layoutMode === '2' ? 3 : (layoutMode === '12' ? 1.5 : 1.8);
+                let bcHeight = layoutMode === '2' ? 50 : (layoutMode === '12' ? 20 : 25);
+
+                try { 
+                    JsBarcode(`#bc-${i}`, barcodeVal, { 
+                        format:"CODE128", width: bcWidth, height: bcHeight, displayValue:false, margin:0 
+                    }); 
+                } catch(e){}
+                
+                rTable += `<tr><td>${barcodeVal}</td><td style="text-align:left">${it.name}</td><td>${it.cp}</td><td>${it.mrp}</td><td>${it.finalPrice}</td><td>${it.profit.toFixed(2)}</td><td>${it.margin}%</td></tr>`;
+            });
+            rOut.innerHTML = rTable + "</tbody></table>";
+        }
+
+        function switchMode(v) {
+            document.getElementById('output-tags').style.display = 'none';
+            document.getElementById('output-report').style.display = 'none';
+            document.getElementById('output-logs').style.display = 'none';
+
+            if(v === 'tags') document.getElementById('output-tags').style.display = 'grid';
+            if(v === 'report') {
+                document.getElementById('output-report').style.display = 'block';
+                document.getElementById('output-report').classList.add('report-visible');
+            }
+            if(v === 'logs') document.getElementById('output-logs').style.display = 'block';
+        }
+
+        const getVal = (r, ...k) => { 
+            const keys = Object.keys(r); 
+            for (let s of k) { 
+                let f = keys.find(x => x.toLowerCase().includes(s.toLowerCase())); 
+                if (f && r[f]!==undefined) return r[f]; 
+            } 
+            return null; 
+        };
+    </script>
+</body>
+</html>
